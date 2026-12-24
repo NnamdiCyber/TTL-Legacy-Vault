@@ -612,6 +612,8 @@ pub enum StorageKey {
     MaxHibernationDuration(u64),
     // Issue #1836: vault-scoped bridge configuration for cross-chain deposits
     VaultBridgeConfig(u64),
+    // Issue #1086: per-vault recurring withdrawal schedule
+    RecurringWithdrawal(u64),
 }
 
 /// Check-in history entry for TTL prediction - Issue #482
@@ -861,7 +863,7 @@ pub struct PasskeyHash {
     pub hash: BytesN<32>,
     pub added_at: u64,
     /// Optional biometric credential hash bound to this passkey (SHA-256 commitment)
-    pub biometric_hash: Option<BytesN<32>>,
+    pub biometric_hash: Option<Bytes>,
     pub deprecated_at: Option<u64>,
     pub usage_count: u64,
     pub last_used_timestamp: u64,
@@ -1065,8 +1067,6 @@ pub struct Vault {
     pub on_time_check_ins: u32,
     /// Minimum balance guard to prevent vault drainage - Issue #1088
     pub min_balance_guard: Option<i128>,
-    /// Recurring withdrawal configuration - Issue #1086
-    pub recurring_withdrawal: Option<RecurringWithdrawal>,
     /// Withdrawal rate limit per time window - Issue #1084
     pub withdrawal_limit_per_window: Option<i128>,
     /// Time window for withdrawal rate limiting in seconds - Issue #1084

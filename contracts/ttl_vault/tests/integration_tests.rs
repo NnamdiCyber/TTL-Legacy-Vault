@@ -3,9 +3,9 @@
 extern crate alloc;
 
 use soroban_sdk::{
+    contract, contractimpl,
     testutils::{Address as _, Ledger},
-    token::{self, StellarAssetClient},
-    Address, BytesN, Env,
+    token, Address, BytesN, Env,
 };
 
 use ttl_vault::{ReleaseStatus, TtlVaultContract, TtlVaultContractClient};
@@ -53,6 +53,32 @@ impl TestnetConfig {
 //           → trigger_release → assert beneficiary balance + vault status
 // ---------------------------------------------------------------------------
 
+/// Minimal SEP-41-compatible mock token for in-process integration tests.
+/// Avoids Stellar Classic trustline requirements for `G...` beneficiary accounts.
+#[contract]
+pub struct MockToken;
+
+#[contractimpl]
+impl MockToken {
+    pub fn mint(env: Env, to: Address, amount: i128) {
+        let bal: i128 = env.storage().persistent().get(&to).unwrap_or(0);
+        env.storage().persistent().set(&to, &(bal + amount));
+    }
+
+    pub fn balance(env: Env, id: Address) -> i128 {
+        env.storage().persistent().get(&id).unwrap_or(0)
+    }
+
+    pub fn transfer(env: Env, from: Address, to: Address, amount: i128) {
+        from.require_auth();
+        let from_bal = Self::balance(env.clone(), from.clone());
+        assert!(from_bal >= amount, "insufficient balance");
+        env.storage().persistent().set(&from, &(from_bal - amount));
+        let to_bal = Self::balance(env.clone(), to.clone());
+        env.storage().persistent().set(&to, &(to_bal + amount));
+    }
+}
+
 /// Sets up a fresh Soroban environment with a deployed TtlVaultContract and a
 /// funded token account for the owner.
 fn setup_integration() -> (
@@ -66,15 +92,15 @@ fn setup_integration() -> (
     env.mock_all_auths();
 
     let owner = Address::generate(&env);
-    let beneficiary = Address::generate(&env);
+    // `create_vault` requires beneficiary to be a Stellar account (`G...`) address.
+    let beneficiary = Address::from_string(&soroban_sdk::String::from_str(
+        &env,
+        "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7",
+    ));
     let admin = Address::generate(&env);
 
-    let token_admin = Address::generate(&env);
-    let token_address = env
-        .register_stellar_asset_contract_v2(token_admin)
-        .address();
-    // Mint enough for deposits
-    StellarAssetClient::new(&env, &token_address).mint(&owner, &10_000_000);
+    let token_address = env.register_contract(None, MockToken);
+    MockTokenClient::new(&env, &token_address).mint(&owner, &10_000_000);
 
     let contract_address = env.register_contract(None, TtlVaultContract);
     let client = TtlVaultContractClient::new(&env, &contract_address);
@@ -99,7 +125,7 @@ fn setup_integration() -> (
 fn lifecycle_full_flow() {
     let (env, owner, beneficiary, token_address, client) = setup_integration();
 
-    let check_in_interval = 1_000u64;
+    let check_in_interval = 3_600u64;
     let deposit_amount = 500_000i128;
 
     // 1. Create vault
@@ -226,25 +252,25 @@ fn integration_multiple_vaults_isolation() {
 /// Test that vault creation event is recorded in activity log
 #[test]
 fn test_activity_log_create_vault_recorded() {
-    let (env, owner, beneficiary, _token_address, client) = setup_integration();
+    let (_env, owner, beneficiary, _token_address, client) = setup_integration();
 
-    let vault_id = client.create_vault(&owner, &beneficiary, &1_000u64, &None);
+    let vault_id = client.create_vault(&owner, &beneficiary, &3_600u64, &None);
 
     // Activity log should contain creation event
     // Note: get_vault_activity_log would be called here if the contract implements it
     // This test validates the structure for activity logging
     let vault = client.get_vault(&vault_id);
-    assert_eq!(vault.id, vault_id);
     assert_eq!(vault.owner, owner);
     assert_eq!(vault.beneficiary, beneficiary);
+    assert_eq!(vault.check_in_interval, 3_600);
 }
 
 /// Test that deposit event is recorded in activity log
 #[test]
 fn test_activity_log_deposit_recorded() {
-    let (env, owner, beneficiary, token_address, client) = setup_integration();
+    let (_env, owner, beneficiary, _token_address, client) = setup_integration();
 
-    let vault_id = client.create_vault(&owner, &beneficiary, &1_000u64, &None);
+    let vault_id = client.create_vault(&owner, &beneficiary, &3_600u64, &None);
     let deposit_amount = 250_000i128;
     client.deposit(&vault_id, &owner, &deposit_amount);
 
@@ -255,9 +281,9 @@ fn test_activity_log_deposit_recorded() {
 /// Test that check-in event is recorded in activity log
 #[test]
 fn test_activity_log_checkin_recorded() {
-    let (env, owner, beneficiary, token_address, client) = setup_integration();
+    let (env, owner, beneficiary, _token_address, client) = setup_integration();
 
-    let vault_id = client.create_vault(&owner, &beneficiary, &1_000u64, &None);
+    let vault_id = client.create_vault(&owner, &beneficiary, &3_600u64, &None);
     let deposit_amount = 100_000i128;
     client.deposit(&vault_id, &owner, &deposit_amount);
 
@@ -277,9 +303,9 @@ fn test_activity_log_checkin_recorded() {
 /// Test that multiple events are recorded in activity log sequence
 #[test]
 fn test_activity_log_sequence_of_events() {
-    let (env, owner, beneficiary, token_address, client) = setup_integration();
+    let (env, owner, beneficiary, _token_address, client) = setup_integration();
 
-    let vault_id = client.create_vault(&owner, &beneficiary, &1_000u64, &None);
+    let vault_id = client.create_vault(&owner, &beneficiary, &3_600u64, &None);
 
     let deposit_amount = 500_000i128;
     client.deposit(&vault_id, &owner, &deposit_amount);
@@ -300,9 +326,9 @@ fn test_activity_log_sequence_of_events() {
 /// Test that release event is recorded in activity log
 #[test]
 fn test_activity_log_release_recorded() {
-    let (env, owner, beneficiary, token_address, client) = setup_integration();
+    let (env, owner, beneficiary, _token_address, client) = setup_integration();
 
-    let vault_id = client.create_vault(&owner, &beneficiary, &1u64, &None);
+    let vault_id = client.create_vault(&owner, &beneficiary, &3_600u64, &None);
     let deposit_amount = 300_000i128;
     client.deposit(&vault_id, &owner, &deposit_amount);
 
@@ -318,7 +344,7 @@ fn test_activity_log_release_recorded() {
 /// Test that activity log persists across multiple operations on same vault
 #[test]
 fn test_activity_log_persistence_across_operations() {
-    let (env, owner, beneficiary, token_address, client) = setup_integration();
+    let (env, owner, beneficiary, _token_address, client) = setup_integration();
 
     let vault_id = client.create_vault(&owner, &beneficiary, &5_000u64, &None);
 

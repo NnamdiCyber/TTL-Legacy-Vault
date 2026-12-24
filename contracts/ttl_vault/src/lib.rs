@@ -16,6 +16,8 @@ pub use constants::*;
 pub use types::*;
 #[cfg(test)]
 mod beneficiary_auction_tests;
+#[cfg(test)]
+mod tests;
 // Issues #1323, #1324, #1325, #1326: structured event emission tests
 #[cfg(test)]
 mod beneficiary_pooling_tests;
@@ -47,6 +49,7 @@ mod beneficiary_memo_tests;
 mod beneficiary_notification_tests;
 #[cfg(test)]
 mod beneficiary_waitlist_tests;
+#[cfg(test)]
 mod checkin_email_token_tests;
 #[cfg(test)]
 mod checkin_streak_bonus_tests;
@@ -73,6 +76,7 @@ mod min_checkin_interval_tests;
 // Issue #1264 #1265 #1266 #1267: dedicated guard tests
 #[cfg(test)]
 mod bug_fix_tests_1264_1265_1266_1267;
+#[cfg(test)]
 mod release_conditions_query_tests;
 
 #[cfg(test)]
@@ -1656,7 +1660,6 @@ impl TtlVaultContract {
             total_check_ins: 0,
             on_time_check_ins: 0,
             min_balance_guard: None,
-            recurring_withdrawal: None,
             withdrawal_limit_per_window: None,
             withdrawal_window_seconds: 0,
             withdrawn_in_window: 0,
@@ -8935,7 +8938,6 @@ impl TtlVaultContract {
             total_check_ins: 0,
             on_time_check_ins: 0,
             min_balance_guard: None,
-            recurring_withdrawal: None,
             withdrawal_limit_per_window: None,
             withdrawal_window_seconds: 0,
             withdrawn_in_window: 0,
@@ -10952,7 +10954,6 @@ impl TtlVaultContract {
             total_check_ins: 0,
             on_time_check_ins: 0,
             min_balance_guard: None,
-            recurring_withdrawal: None,
             withdrawal_limit_per_window: None,
             withdrawal_window_seconds: 0,
             withdrawn_in_window: 0,
@@ -11100,7 +11101,6 @@ impl TtlVaultContract {
             total_check_ins: 0,
             on_time_check_ins: 0,
             min_balance_guard: None,
-            recurring_withdrawal: None,
             withdrawal_limit_per_window: None,
             withdrawal_window_seconds: 0,
             withdrawn_in_window: 0,
@@ -11612,7 +11612,7 @@ impl TtlVaultContract {
         for i in 0..passkeys.len() {
             if let Some(mut pk) = passkeys.get(i) {
                 if pk.hash == passkey_hash {
-                    pk.biometric_hash = Some(biometric_hash.clone());
+                    pk.biometric_hash = Some(Bytes::from_slice(&env, &biometric_hash.to_array()));
                     passkeys.set(i, pk);
                     found = true;
                     break;
@@ -11731,7 +11731,7 @@ impl TtlVaultContract {
         for pk in passkeys.iter() {
             if pk.hash == passkey_hash {
                 if let Some(bound) = pk.biometric_hash {
-                    if bound == biometric_hash {
+                    if bound == Bytes::from_slice(&env, &biometric_hash.to_array()) {
                         matched = true;
                         break;
                     } else {
@@ -18533,7 +18533,7 @@ impl TtlVaultContract {
         interval_seconds: u64,
         destination: Address,
     ) -> Result<(), ContractError> {
-        let mut vault = Self::load_vault(&env, vault_id);
+        let vault = Self::load_vault(&env, vault_id);
         vault.owner.require_auth();
 
         if amount <= 0 {
@@ -18551,8 +18551,11 @@ impl TtlVaultContract {
             next_at: now + interval_seconds,
         };
 
-        vault.recurring_withdrawal = Some(recurring);
-        Self::save_vault(&env, vault_id, &vault);
+        let key = StorageKey::RecurringWithdrawal(vault_id);
+        env.storage().persistent().set(&key, &recurring);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, VAULT_TTL_THRESHOLD, VAULT_TTL_LEDGERS);
 
         env.events().publish(
             (symbol_short!("rec_wd"), vault_id),
@@ -18576,9 +18579,11 @@ impl TtlVaultContract {
             return Err(ContractError::VaultFrozen);
         }
 
-        let recurring = vault
-            .recurring_withdrawal
-            .clone()
+        let key = StorageKey::RecurringWithdrawal(vault_id);
+        let mut recurring: RecurringWithdrawal = env
+            .storage()
+            .persistent()
+            .get(&key)
             .ok_or(ContractError::RecurringWithdrawalNotFound)?;
 
         let now = env.ledger().timestamp();
@@ -18597,12 +18602,13 @@ impl TtlVaultContract {
             &recurring.amount,
         );
         vault.balance -= recurring.amount;
-
-        if let Some(ref mut rec) = vault.recurring_withdrawal {
-            rec.next_at = now + rec.interval_seconds;
-        }
-
         Self::save_vault(&env, vault_id, &vault);
+
+        recurring.next_at = now.saturating_add(recurring.interval_seconds);
+        env.storage().persistent().set(&key, &recurring);
+        env.storage()
+            .persistent()
+            .extend_ttl(&key, VAULT_TTL_THRESHOLD, VAULT_TTL_LEDGERS);
 
         env.events().publish(
             (symbol_short!("exec_rw"), vault_id),
@@ -18613,11 +18619,12 @@ impl TtlVaultContract {
     }
 
     pub fn cancel_recurring_withdrawal(env: Env, vault_id: u64) -> Result<(), ContractError> {
-        let mut vault = Self::load_vault(&env, vault_id);
+        let vault = Self::load_vault(&env, vault_id);
         vault.owner.require_auth();
 
-        vault.recurring_withdrawal = None;
-        Self::save_vault(&env, vault_id, &vault);
+        env.storage()
+            .persistent()
+            .remove(&StorageKey::RecurringWithdrawal(vault_id));
 
         env.events()
             .publish((symbol_short!("can_rw"), vault_id), ());
@@ -18626,8 +18633,9 @@ impl TtlVaultContract {
     }
 
     pub fn get_recurring_withdrawal(env: Env, vault_id: u64) -> Option<RecurringWithdrawal> {
-        let vault = Self::load_vault(&env, vault_id);
-        vault.recurring_withdrawal
+        env.storage()
+            .persistent()
+            .get(&StorageKey::RecurringWithdrawal(vault_id))
     }
 
     pub fn get_withdrawal_rate_limit(env: Env, vault_id: u64) -> Option<(i128, u64)> {
@@ -19825,7 +19833,6 @@ impl TtlVaultContract {
             total_check_ins: 0,
             on_time_check_ins: 0,
             min_balance_guard: None,
-            recurring_withdrawal: None,
             withdrawal_limit_per_window: None,
             withdrawal_window_seconds: 0,
             withdrawn_in_window: 0,
