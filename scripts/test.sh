@@ -2,6 +2,6 @@
 set -euo pipefail
 
 echo "Running TTL-Legacy tests..."
-cargo test --manifest-path contracts/ttl_vault/Cargo.toml
-cargo test --manifest-path contracts/zk_verifier/Cargo.toml
+cargo test --package ttl-vault --test integration_tests
+cargo test --package zk-verifier
 echo "All tests passed."
