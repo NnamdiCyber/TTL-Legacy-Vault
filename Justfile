@@ -17,17 +17,17 @@ build:
 
 # ── Test ──────────────────────────────────────────────────────────────────────
 
-# Run the full ttl_vault test suite
+# Run the full workspace test suite
 test:
     @echo "Running TTL-Legacy tests..."
-    cargo test --manifest-path contracts/ttl_vault/Cargo.toml
+    cargo test --workspace
     @echo "All tests passed."
 
 # ── Lint / Quality ────────────────────────────────────────────────────────────
 
 # Run clippy (warnings treated as errors, matching CI)
 clippy:
-    cargo clippy --package ttl-vault -- -D warnings
+    cargo clippy --workspace -- -D warnings
 
 # Check code formatting
 fmt-check:
@@ -80,19 +80,19 @@ docker-down:
 
 # Start frontend development server
 frontend-dev:
-    @if [ ! -d "web" ]; then \
+    @if [ ! -d "frontend" ]; then \
         echo "Frontend directory not found"; \
         exit 1; \
     fi
-    cd web && npm install && npm run dev
+    cd frontend && npm ci && npm run dev
 
 # Run frontend tests
 frontend-test:
-    @if [ ! -d "web" ]; then \
+    @if [ ! -d "frontend" ]; then \
         echo "Frontend directory not found"; \
         exit 1; \
     fi
-    cd web && npm install && npm run test
+    cd frontend && npm ci && npm run test
 
 # ── Disaster Recovery ─────────────────────────────────────────────────────────
 
