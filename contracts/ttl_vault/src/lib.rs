@@ -441,14 +441,6 @@ impl TtlVaultContract {
         list
     }
 
-    /// Return total number of created vaults.
-    pub fn get_vault_count(env: Env) -> u64 {
-        env.storage()
-            .instance()
-            .get(&StorageKey::VaultCount)
-            .unwrap_or(0)
-    }
-
     // ── Internal Helpers ──────────────────────────────────────────────────────
 
     fn require_initialized(env: &Env) -> Result<(), ContractError> {

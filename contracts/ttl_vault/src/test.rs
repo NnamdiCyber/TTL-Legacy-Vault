@@ -94,7 +94,6 @@ fn full_lifecycle_and_permissionless_release() {
     env.ledger().with_mut(|l| l.timestamp = 1_000);
     let vault_id = client.create_vault(&owner, &beneficiary, &token_id, &3_600, &None);
     assert_eq!(vault_id, 1);
-    assert_eq!(client.get_vault_count(), 1);
 
     let new_bal = client.deposit(&vault_id, &2_500);
     assert_eq!(new_bal, 2_500);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate docs/contract-errors.md from the ContractError enum.
 
-The enum in contracts/ttl_vault/src/lib.rs is the source of truth. Each variant
+The enum in contracts/ttl_vault/src/types.rs is the source of truth. Each variant
 becomes one row; a `///` doc comment directly above a variant becomes its
 description. CI runs this script and fails if the committed doc drifts.
 """
@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "contracts" / "ttl_vault" / "src" / "lib.rs"
+SOURCE = ROOT / "contracts" / "ttl_vault" / "src" / "types.rs"
 OUTPUT = ROOT / "docs" / "contract-errors.md"
 
 ENUM_START = "pub enum ContractError {"

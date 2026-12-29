@@ -4,20 +4,35 @@ use soroban_sdk::{contracterror, contracttype, Address, Bytes};
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(u32)]
 pub enum ContractError {
+    /// Already initialized.
     AlreadyInitialized = 1,
+    /// Not initialized.
     NotInitialized = 2,
+    /// Vault not found.
     VaultNotFound = 3,
+    /// Owner equals beneficiary.
     InvalidBeneficiary = 4,
+    /// Interval below minimum.
     InvalidInterval = 5,
+    /// Amount must be positive.
     InvalidAmount = 6,
+    /// Insufficient vault balance.
     InsufficientBalance = 7,
+    /// Vault already released.
     VaultAlreadyReleased = 8,
+    /// Vault check-in expired.
     VaultExpired = 9,
+    /// Grace period not elapsed.
     VaultNotReleasable = 10,
+    /// Zero balance to release.
     NoBalanceToRelease = 11,
+    /// Invalid secp256r1 pubkey.
     InvalidPasskey = 12,
+    /// No passkey registered.
     PasskeyNotRegistered = 13,
+    /// Invalid WebAuthn payload.
     InvalidWebAuthnPayload = 14,
+    /// Arithmetic overflow.
     Overflow = 15,
 }
 

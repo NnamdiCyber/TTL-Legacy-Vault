@@ -168,10 +168,10 @@ jobs:
         run: rustup component add llvm-tools-preview
 
       - name: Generate coverage report
-        run: cargo llvm-cov --package zk-verifier --lcov --output-path lcov.info
+        run: cargo llvm-cov --package ttl-vault --lcov --output-path lcov.info
 
       - name: Check minimum coverage threshold
-        run: cargo llvm-cov --package zk-verifier --fail-under-lines 70
+        run: cargo llvm-cov --package ttl-vault --fail-under-lines 70
 
       - name: Upload coverage to Codecov
         if: always()
