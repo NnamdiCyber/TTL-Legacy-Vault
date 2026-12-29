@@ -9,7 +9,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { requestAccess, signTransaction } from '@stellar/freighter-api';
-import { hexToBytes } from './passkey';
+import { hexToBytes, bytesToHex } from './passkey';
 export {
   NETWORK_PRESETS,
   type NetworkKey,
@@ -17,6 +17,38 @@ export {
   stroopsToXlm,
   xlmToStroops,
 } from './stellarHelpers';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+export async function relayPasskeyCheckIn(
+  vaultId: number,
+  signature: Uint8Array,
+  authenticatorData: Uint8Array,
+  clientDataJSON: Uint8Array,
+  backendUrl = 'http://localhost:3000'
+): Promise<{ hash: string; status: string }> {
+  const resp = await fetch(`${backendUrl}/api/relay/checkin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      vault_id: vaultId,
+      signature_hex: bytesToHex(signature),
+      authenticator_data_b64: bytesToBase64(authenticatorData),
+      client_data_json_b64: bytesToBase64(clientDataJSON),
+    }),
+  });
+  const data = await resp.json();
+  if (!resp.ok) {
+    throw new Error(data.error || `Relay error (${resp.status})`);
+  }
+  return data;
+}
 
 export interface VaultData {
   id: number;

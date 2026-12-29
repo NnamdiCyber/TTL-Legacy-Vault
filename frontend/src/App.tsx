@@ -15,6 +15,7 @@ import {
   VaultHealthData,
   computeVaultHealth,
   connectFreighter,
+  relayPasskeyCheckIn,
   stroopsToXlm,
   xlmToStroops,
 } from './lib/soroban';
@@ -204,10 +205,10 @@ export function App(): React.ReactElement {
   };
 
   const handlePasskeyCheckIn = async () => {
-    if (!client || !vault || !walletAddress) {
+    if (!client || !vault) {
       setStatusMsg({
         kind: 'error',
-        text: 'Connect wallet (to submit/pay fee or sponsor) and load a vault.',
+        text: 'Enter Contract ID and load a vault first.',
       });
       return;
     }
@@ -217,17 +218,32 @@ export function App(): React.ReactElement {
       const credId =
         passkeyCredId || localStorage.getItem('ttl_vault_passkey_cred') || undefined;
       const assertion = await signChallengeWithPasskey(challenge, credId);
-      const res = await client.checkInWithPasskey(
-        walletAddress,
-        vault.id,
-        assertion.signature,
-        assertion.authenticatorData,
-        assertion.clientDataJSON,
-        useSponsor
-      );
+
+      let txHash: string;
+      if (!walletAddress || useSponsor) {
+        const relayed = await relayPasskeyCheckIn(
+          vault.id,
+          assertion.signature,
+          assertion.authenticatorData,
+          assertion.clientDataJSON,
+          DEFAULT_BACKEND_URL
+        );
+        txHash = relayed.hash;
+      } else {
+        const res = await client.checkInWithPasskey(
+          walletAddress,
+          vault.id,
+          assertion.signature,
+          assertion.authenticatorData,
+          assertion.clientDataJSON,
+          false
+        );
+        txHash = res.hash;
+      }
+
       setStatusMsg({
         kind: 'info',
-        text: `Passkey check-in verified on-chain! Tx: ${res.hash}`,
+        text: `Passkey check-in verified on-chain! Tx: ${txHash}`,
       });
       await loadVault(vault.id);
     } catch (err) {
@@ -531,7 +547,6 @@ export function App(): React.ReactElement {
                     type="button"
                     disabled={
                       busy ||
-                      !walletAddress ||
                       !vault.passkeyPubkeyHex ||
                       vault.status !== 'Active'
                     }
