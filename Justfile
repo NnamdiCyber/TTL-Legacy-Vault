@@ -8,11 +8,10 @@ default:
 
 # ── Build ─────────────────────────────────────────────────────────────────────
 
-# Build both Soroban contracts for wasm32 release
+# Build the Soroban contract for wasm32 release
 build:
-    @echo "Building TTL-Legacy contracts..."
+    @echo "Building TTL-Legacy contract..."
     cargo build --target wasm32-unknown-unknown --release --manifest-path contracts/ttl_vault/Cargo.toml
-    cargo build --target wasm32-unknown-unknown --release --manifest-path contracts/zk_verifier/Cargo.toml
     @echo "Build complete."
 
 # ── Test ──────────────────────────────────────────────────────────────────────

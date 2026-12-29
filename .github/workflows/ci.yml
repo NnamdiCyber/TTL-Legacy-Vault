@@ -37,32 +37,22 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-ci-
 
       - name: Build contracts
-        run: cargo build --package ttl-vault --package zk-verifier
+        run: cargo build --package ttl-vault
 
       - name: Build release WASM
         run: |
           cargo build --package ttl-vault --target wasm32-unknown-unknown --release
-          cargo build --package zk-verifier --target wasm32-unknown-unknown --release
 
       - name: Check WASM size
         run: |
           SIZE=$(stat -c%s target/wasm32-unknown-unknown/release/ttl_vault.wasm)
-          THRESHOLD=$((1024 * 1024))
+          THRESHOLD=30720
           if [ "$SIZE" -gt "$THRESHOLD" ]; then
             echo "WASM size exceeds threshold by $(( (SIZE - THRESHOLD) / 1024 )) KB"
-            echo "WASM size: $(( SIZE / 1024 )) KB (threshold: 1024 KB)"
+            echo "WASM size: $SIZE bytes (threshold: $THRESHOLD bytes / 30 KB)"
             exit 1
           fi
-          echo "WASM size: $(( SIZE / 1024 )) KB (threshold: 1024 KB)"
-
-          ZK_SIZE=$(stat -c%s target/wasm32-unknown-unknown/release/zk_verifier.wasm)
-          ZK_THRESHOLD=$((256 * 1024))
-          if [ "$ZK_SIZE" -gt "$ZK_THRESHOLD" ]; then
-            echo "zk_verifier WASM size exceeds threshold by $(( (ZK_SIZE - ZK_THRESHOLD) / 1024 )) KB"
-            echo "zk_verifier WASM size: $(( ZK_SIZE / 1024 )) KB (threshold: 256 KB)"
-            exit 1
-          fi
-          echo "zk_verifier WASM size: $(( ZK_SIZE / 1024 )) KB (threshold: 256 KB)"
+          echo "WASM size: $SIZE bytes (threshold: $THRESHOLD bytes / 30 KB)"
 
       - name: Comment WASM size on PR
         if: github.event_name == 'pull_request'
@@ -76,8 +66,7 @@ jobs:
               return `- **${label}**: ${kb} KB (threshold: ${thresholdKb} KB)`;
             };
             const lines = [
-              report('ttl_vault', 'target/wasm32-unknown-unknown/release/ttl_vault.wasm', 1024),
-              report('zk_verifier', 'target/wasm32-unknown-unknown/release/zk_verifier.wasm', 256),
+              report('ttl_vault', 'target/wasm32-unknown-unknown/release/ttl_vault.wasm', 30),
             ].filter(Boolean);
             if (lines.length > 0) {
               github.rest.issues.createComment({
@@ -89,13 +78,13 @@ jobs:
             }
 
       - name: Run tests
-        run: cargo test --package zk-verifier
+        run: cargo test --workspace
 
       - name: Check formatting
         run: cargo fmt --all -- --check
 
       - name: Run clippy
-        run: cargo clippy --package ttl-vault --package zk-verifier --lib -- -D warnings
+        run: cargo clippy --workspace -- -D warnings
 
       - name: Validate OpenAPI specification
         run: |
