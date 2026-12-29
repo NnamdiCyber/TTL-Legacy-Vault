@@ -1,5 +1,6 @@
 mod config;
 mod db;
+mod poller;
 mod sponsor;
 
 #[cfg(test)]
@@ -18,7 +19,11 @@ use tower_http::trace::TraceLayer;
 
 use config::Config;
 use db::{delete_reminder, get_reminder, init_pool, upsert_reminder, UpsertReminderRequest};
-use sponsor::{build_fee_bump_xdr, submit_to_soroban_rpc, SponsorError, SponsorRequest};
+use poller::spawn_reminder_poller;
+use sponsor::{
+    build_fee_bump_xdr, relay_passkey_checkin, submit_to_soroban_rpc, RelayCheckInRequest,
+    SponsorError, SponsorRequest,
+};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -51,9 +56,9 @@ impl From<SponsorError> for ApiError {
     fn from(err: SponsorError) -> Self {
         match err {
             SponsorError::NotConfigured => ApiError::ServiceUnavailable(err.to_string()),
-            SponsorError::InvalidXdr(_) | SponsorError::NotEligible(_) => {
-                ApiError::BadRequest(err.to_string())
-            }
+            SponsorError::InvalidXdr(_)
+            | SponsorError::InvalidInput(_)
+            | SponsorError::NotEligible(_) => ApiError::BadRequest(err.to_string()),
             SponsorError::InvalidKey(_) | SponsorError::Rpc(_) => {
                 ApiError::Internal(err.to_string())
             }
@@ -84,6 +89,7 @@ pub fn build_router(state: AppState) -> Router {
             get(read_reminder).delete(remove_reminder),
         )
         .route("/api/sponsor", post(sponsor_transaction))
+        .route("/api/relay/checkin", post(relay_checkin))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
@@ -166,6 +172,14 @@ async fn sponsor_transaction(
     Ok(Json(res))
 }
 
+async fn relay_checkin(
+    State(state): State<AppState>,
+    Json(req): Json<RelayCheckInRequest>,
+) -> Result<impl IntoResponse, ApiError> {
+    let res = relay_passkey_checkin(&state.http, &state.config, &req).await?;
+    Ok(Json(res))
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
@@ -179,15 +193,14 @@ async fn main() {
     let db = init_pool(&config.database_url)
         .await
         .expect("failed to initialize SQLite database");
+    let http = reqwest::Client::new();
+
+    spawn_reminder_poller(db.clone(), config.clone(), http.clone());
 
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], config.port));
     tracing::info!("listening on {addr}");
 
-    let state = AppState {
-        db,
-        config,
-        http: reqwest::Client::new(),
-    };
+    let state = AppState { db, config, http };
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .expect("failed to bind TCP listener");

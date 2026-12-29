@@ -69,6 +69,24 @@ pub async fn get_reminder(
     .await
 }
 
+pub async fn list_reminders(pool: &SqlitePool) -> Result<Vec<Reminder>, sqlx::Error> {
+    sqlx::query_as::<_, Reminder>(
+        "SELECT vault_id, email, webhook_url, notify_before_secs, last_notified_at, created_at FROM reminders",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn mark_reminder_notified(pool: &SqlitePool, vault_id: i64) -> Result<(), sqlx::Error> {
+    let now = Utc::now().to_rfc3339();
+    sqlx::query("UPDATE reminders SET last_notified_at = ?1 WHERE vault_id = ?2")
+        .bind(&now)
+        .bind(vault_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn delete_reminder(pool: &SqlitePool, vault_id: i64) -> Result<bool, sqlx::Error> {
     let res = sqlx::query("DELETE FROM reminders WHERE vault_id = ?1")
         .bind(vault_id)

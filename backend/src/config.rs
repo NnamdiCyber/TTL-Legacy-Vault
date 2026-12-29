@@ -8,6 +8,7 @@ pub struct Config {
     pub sponsor_secret_key: Option<String>,
     pub max_sponsor_fee_stroops: i64,
     pub cors_allowed_origins: Vec<String>,
+    pub reminder_poll_interval_secs: u64,
 }
 
 impl Config {
@@ -39,6 +40,10 @@ impl Config {
             .filter(|s| !s.is_empty())
             .map(ToString::to_string)
             .collect();
+        let reminder_poll_interval_secs = std::env::var("REMINDER_POLL_INTERVAL_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(60);
 
         Self {
             port,
@@ -49,6 +54,7 @@ impl Config {
             sponsor_secret_key,
             max_sponsor_fee_stroops,
             cors_allowed_origins,
+            reminder_poll_interval_secs,
         }
     }
 }
