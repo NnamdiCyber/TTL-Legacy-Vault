@@ -30,7 +30,7 @@ fi
 # Build first
 ./scripts/build.sh
 
-WASM="target/wasm32-unknown-unknown/release/ttl_vault.wasm"
+WASM="target/wasm32v1-none/release/ttl_vault.wasm"
 
 echo "Deploying contract to $NETWORK..."
 CONTRACT_ID=$(stellar contract deploy \

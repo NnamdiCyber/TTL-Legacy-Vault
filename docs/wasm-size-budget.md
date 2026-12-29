@@ -11,8 +11,8 @@ The `ttl_vault` Soroban contract WASM size is monitored in CI to keep deployment
 ## Monitoring
 
 ```bash
-cargo build --package ttl-vault --target wasm32-unknown-unknown --release
-stat -c%s target/wasm32-unknown-unknown/release/ttl_vault.wasm
+cargo build --package ttl-vault --target wasm32v1-none --release
+stat -c%s target/wasm32v1-none/release/ttl_vault.wasm
 ```
 
 If the size exceeds 30,720 bytes, the CI build fails.

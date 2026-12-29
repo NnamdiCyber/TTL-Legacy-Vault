@@ -3,7 +3,7 @@ STELLAR_NETWORK=testnet
 STELLAR_RPC_URL=https://soroban-testnet.stellar.org
 
 # Contract addresses (after deployment)
-CONTRACT_TTL_VAULT=<your-contract-id>
+CONTRACT_TTL_VAULT=CA27ZIVGMI4QXSAN4GKH5CN6JKHXIVCCNLX6KWQKFZVNLPDNZBEIY2JB
 
 # Frontend configuration
 VITE_STELLAR_NETWORK=testnet

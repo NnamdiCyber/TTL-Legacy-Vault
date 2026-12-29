@@ -11,7 +11,7 @@ default:
 # Build the Soroban contract for wasm32 release
 build:
     @echo "Building TTL-Legacy contract..."
-    cargo build --target wasm32-unknown-unknown --release --manifest-path contracts/ttl_vault/Cargo.toml
+    cargo build --target wasm32v1-none --release --manifest-path contracts/ttl_vault/Cargo.toml
     @echo "Build complete."
 
 # ── Test ──────────────────────────────────────────────────────────────────────

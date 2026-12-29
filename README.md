@@ -26,8 +26,8 @@ Owners deposit SEP-41 tokens (XLM SAC, USDC, EURC, etc.) into a personal vault a
 
 ```bash
 # Build release WASM (< 30 KB)
-cargo build --package ttl-vault --target wasm32-unknown-unknown --release
-stat -c%s target/wasm32-unknown-unknown/release/ttl_vault.wasm
+cargo build --package ttl-vault --target wasm32v1-none --release
+stat -c%s target/wasm32v1-none/release/ttl_vault.wasm
 
 # Run contract and backend tests
 cargo test --workspace
@@ -45,6 +45,8 @@ npm run dev
 Configure `VITE_CONTRACT_TTL_VAULT` (or paste your deployed `C...` contract ID in the UI) and optionally `VITE_BACKEND_URL` (default `http://localhost:3000`).
 
 ### Deploy to Testnet / Mainnet
+
+Live Testnet Contract ID: `CA27ZIVGMI4QXSAN4GKH5CN6JKHXIVCCNLX6KWQKFZVNLPDNZBEIY2JB`
 
 ```bash
 # Testnet
