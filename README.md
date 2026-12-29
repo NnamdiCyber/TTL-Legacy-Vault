@@ -14,7 +14,7 @@ Owners deposit SEP-41 tokens (XLM SAC, USDC, EURC, etc.) into a personal vault a
   - `get_checkin_challenge(vault_id)` & `check_in_with_passkey(vault_id, signature, authenticator_data, client_data_json)` (on-chain `secp256r1_verify` with network-bound, nonce-protected WebAuthn challenges)
   - `register_passkey(vault_id, passkey_pubkey)` & `update_beneficiary(vault_id, new_beneficiary)`
   - `trigger_release(vault_id)` (permissionless payout once `now >= last_check_in + check_in_interval + grace_period`)
-  - `get_vault`, `get_vault_health`, `get_owner_vaults`, `get_vault_count`
+  - `get_vault`, `get_owner_vaults`
 - **[frontend](frontend)**: React + TypeScript app wired directly to Soroban RPC (`@stellar/stellar-sdk`) with Freighter (`@stellar/freighter-api`) and browser WebAuthn Passkeys (`secp256r1` SPKI extraction & low-S DER normalization).
 - **[backend](backend)**: Optional Axum service providing:
   - Check-in reminder preferences stored in SQLite (`/api/reminders`)

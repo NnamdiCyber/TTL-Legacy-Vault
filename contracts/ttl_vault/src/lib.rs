@@ -2,7 +2,7 @@
 
 mod types;
 
-pub use types::{ContractError, StorageKey, Vault, VaultHealth, VaultStatus};
+pub use types::{ContractError, StorageKey, Vault, VaultStatus};
 
 use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Bytes, BytesN, Env, Vec};
 
@@ -393,34 +393,6 @@ impl TtlVaultContract {
     /// Read full vault state.
     pub fn get_vault(env: Env, vault_id: u64) -> Result<Vault, ContractError> {
         Self::load_vault(&env, vault_id)
-    }
-
-    /// Read computed health/expiry/releasability summary for a vault.
-    pub fn get_vault_health(env: Env, vault_id: u64) -> Result<VaultHealth, ContractError> {
-        let vault = Self::load_vault(&env, vault_id)?;
-        let now = env.ledger().timestamp();
-
-        let expiry_at = vault
-            .last_check_in
-            .checked_add(vault.check_in_interval)
-            .ok_or(ContractError::Overflow)?;
-        let release_at = expiry_at
-            .checked_add(vault.grace_period)
-            .ok_or(ContractError::Overflow)?;
-
-        let is_expired = vault.status == VaultStatus::Active && now >= expiry_at;
-        let is_releasable =
-            vault.status == VaultStatus::Active && now >= release_at && vault.balance > 0;
-
-        Ok(VaultHealth {
-            vault_id,
-            status: vault.status,
-            balance: vault.balance,
-            is_expired,
-            is_releasable,
-            seconds_until_expiry: expiry_at.saturating_sub(now),
-            seconds_until_release: release_at.saturating_sub(now),
-        })
     }
 
     /// List vault IDs owned by `owner`.

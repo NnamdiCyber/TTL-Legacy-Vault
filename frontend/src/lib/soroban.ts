@@ -93,6 +93,26 @@ export async function connectFreighter(): Promise<string> {
   return access.address;
 }
 
+export function computeVaultHealth(
+  vault: VaultData,
+  nowSecs = Math.floor(Date.now() / 1000)
+): VaultHealthData {
+  const expiryAt = vault.lastCheckIn + vault.checkInInterval;
+  const releaseAt = expiryAt + vault.gracePeriod;
+  const isExpired = vault.status === 'Active' && nowSecs >= expiryAt;
+  const isReleasable =
+    vault.status === 'Active' && nowSecs >= releaseAt && vault.balance > 0n;
+  return {
+    vaultId: vault.id,
+    status: vault.status,
+    balance: vault.balance,
+    isExpired,
+    isReleasable,
+    secondsUntilExpiry: Math.max(0, expiryAt - nowSecs),
+    secondsUntilRelease: Math.max(0, releaseAt - nowSecs),
+  };
+}
+
 export class SorobanVaultClient {
   private server: rpc.Server;
   private contract: Contract;
@@ -217,24 +237,8 @@ export class SorobanVaultClient {
   }
 
   async getVaultHealth(vaultId: number): Promise<VaultHealthData> {
-    const raw = (await this.simulateRead('get_vault_health', [
-      nativeToScVal(vaultId, { type: 'u64' }),
-    ])) as Record<string, unknown>;
-    const status =
-      raw.status === 'Released' ||
-      (Array.isArray(raw.status) && raw.status[0] === 'Released') ||
-      raw.status === 1
-        ? 'Released'
-        : 'Active';
-    return {
-      vaultId: Number(raw.vault_id),
-      status,
-      balance: BigInt(raw.balance as string | number | bigint),
-      isExpired: Boolean(raw.is_expired),
-      isReleasable: Boolean(raw.is_releasable),
-      secondsUntilExpiry: Number(raw.seconds_until_expiry),
-      secondsUntilRelease: Number(raw.seconds_until_release),
-    };
+    const vault = await this.getVault(vaultId);
+    return computeVaultHealth(vault);
   }
 
   async getOwnerVaults(owner: string): Promise<number[]> {

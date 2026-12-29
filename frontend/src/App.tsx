@@ -13,6 +13,7 @@ import {
   SorobanVaultClient,
   VaultData,
   VaultHealthData,
+  computeVaultHealth,
   connectFreighter,
   stroopsToXlm,
   xlmToStroops,
@@ -85,12 +86,9 @@ export function App(): React.ReactElement {
       }
       setBusy(true);
       try {
-        const [v, h] = await Promise.all([
-          client.getVault(id),
-          client.getVaultHealth(id),
-        ]);
+        const v = await client.getVault(id);
         setVault(v);
-        setHealth(h);
+        setHealth(computeVaultHealth(v));
         setVaultIdInput(String(id));
         setStatusMsg({ kind: 'info', text: `Loaded Vault #${id}.` });
       } catch (err) {

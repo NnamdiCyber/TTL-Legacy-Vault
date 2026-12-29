@@ -107,9 +107,6 @@ fn full_lifecycle_and_permissionless_release() {
 
     // At t = 5_700: expired, but still in grace period -> trigger_release must fail.
     env.ledger().with_mut(|l| l.timestamp = 5_700);
-    let health = client.get_vault_health(&vault_id);
-    assert!(health.is_expired);
-    assert!(!health.is_releasable);
     assert_eq!(
         client.try_trigger_release(&vault_id),
         Err(Ok(ContractError::VaultNotReleasable))
@@ -123,8 +120,6 @@ fn full_lifecycle_and_permissionless_release() {
 
     // At t = 5_900: grace period elapsed -> permissionless release succeeds.
     env.ledger().with_mut(|l| l.timestamp = 5_900);
-    let health = client.get_vault_health(&vault_id);
-    assert!(health.is_releasable);
 
     let payout = client.trigger_release(&vault_id);
     assert_eq!(payout, 2_500);

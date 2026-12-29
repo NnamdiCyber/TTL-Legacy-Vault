@@ -61,18 +61,6 @@ pub struct Vault {
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct VaultHealth {
-    pub vault_id: u64,
-    pub status: VaultStatus,
-    pub balance: i128,
-    pub is_expired: bool,
-    pub is_releasable: bool,
-    pub seconds_until_expiry: u64,
-    pub seconds_until_release: u64,
-}
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StorageKey {
     Admin,
     MinCheckInInterval,
