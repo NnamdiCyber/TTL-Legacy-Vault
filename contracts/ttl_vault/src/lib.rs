@@ -260,7 +260,10 @@ impl TtlVaultContract {
         pubkey_bytes.copy_into_slice(&mut pk_arr);
         let pubkey = BytesN::from_array(&env, &pk_arr);
 
-        if authenticator_data.len() < 37 || client_data_json.is_empty() {
+        if authenticator_data.len() < 37
+            || (authenticator_data.get(32).unwrap_or(0) & 0x01) == 0
+            || client_data_json.is_empty()
+        {
             return Err(ContractError::InvalidWebAuthnPayload);
         }
 
