@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/ttl_vault", "contracts/zk_verifier", "backend"]
+members = ["contracts/ttl_vault", "backend"]
 
 [workspace.lints.clippy]
 # Soroban contract naming and API conventions
